@@ -101,6 +101,19 @@ before(async () => {
 after(async () => { if (server) await new Promise(resolve => server.close(resolve)); });
 beforeEach(() => { for (const collection of db.collections.values()) collection.rows.length = 0; db.available = true; });
 
+test("serves the administrator license manager without exposing credentials", async () => {
+  const page = await fetch(baseUrl + "/admin");
+  assert.equal(page.status, 200);
+  assert.match(page.headers.get("content-type") || "", /text\/html/);
+  const html = await page.text();
+  assert.match(html, /SANA License Manager/);
+  assert.match(html, /admin\.js/);
+  assert.doesNotMatch(html, /ADMIN_API_KEY|ACTIVATION_PRIVATE_KEY_B64/);
+  const script = await fetch(baseUrl + "/admin.js");
+  assert.equal(script.status, 200);
+  assert.match(await script.text(), /Authorization/);
+});
+
 test("health reports database readiness and fails when MongoDB is unavailable", async () => {
   let result = await request("/health", { token: null });
   assert.equal(result.response.status, 200);

@@ -1,4 +1,6 @@
 import express from "express";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
@@ -84,6 +86,8 @@ export function createApp({ db, adminApiKey, privateKey, publicKey, runTransacti
   app.set("trust proxy", 1);
   app.use(helmet());
   app.use(express.json({ limit: "16kb", strict: true }));
+  const adminPublicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "../public");
+  app.use(express.static(adminPublicDir, { index: false, dotfiles: "deny", etag: true, maxAge: "5m" }));
   app.use(cors({
     origin(origin, callback) {
       if (!origin || corsOrigins.includes(origin)) return callback(null, true);
@@ -106,6 +110,8 @@ export function createApp({ db, adminApiKey, privateKey, publicKey, runTransacti
     if (!match || !safeEqual(match[1], adminApiKey)) return res.status(401).json({ error: "Unauthorized" });
     next();
   }
+
+  app.get("/admin", (_req, res) => res.sendFile(path.join(adminPublicDir, "admin.html")));
 
   app.get("/health", asyncRoute(async (_req, res) => {
     await db.command({ ping: 1 });

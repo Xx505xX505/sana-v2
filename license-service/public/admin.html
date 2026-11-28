@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>SANA License Manager</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="top">
+      <div class="brand"><span class="mark">S</span><div><p class="eyebrow">SANA ADMINISTRATION</p><h1>SANA License Manager</h1></div></div>
+      <span class="secure"><i></i> HTTPS API</span>
+    </header>
+    <section class="panel auth-panel" aria-labelledby="auth-title">
+      <div><p class="eyebrow">ADMIN ACCESS</p><h2 id="auth-title">Administrator session</h2><p class="muted">Your admin key stays in this tab's memory and is never saved to browser storage.</p></div>
+      <form id="auth-form" class="auth-form">
+        <label for="api-key">Admin API key</label>
+        <div class="inline"><input id="api-key" type="password" autocomplete="off" spellcheck="false" required placeholder="Paste administrator key"><button type="submit">Connect</button></div>
+        <p id="auth-status" class="status" role="status">Not connected</p>
+      </form>
+    </section>
+    <section id="workspace" hidden>
+      <div class="section-head"><div><p class="eyebrow">LICENSE OPERATIONS</p><h2>Issue activation keys</h2></div><button id="sign-out" class="secondary" type="button">End session</button></div>
+      <section class="panel issue-panel">
+        <form id="issue-form">
+          <label for="issue-count">Number of keys</label>
+          <div class="inline issue-controls"><input id="issue-count" type="number" min="1" max="50" value="1" required><button type="submit">Generate keys</button></div>
+          <p class="muted">Each key expires 3 hours after issue and can activate one device once.</p>
+        </form>
+      </section>
+      <section id="issued-panel" class="panel" hidden>
+        <div class="section-head"><div><p class="eyebrow">SHOW ONCE</p><h2>New activation keys</h2></div><button id="copy-keys" class="secondary" type="button">Copy keys</button></div>
+        <p class="warning">Copy and send these keys manually. They will not be shown again after leaving this result.</p>
+        <div id="issued-keys" class="keys"></div>
+      </section>
+      <section class="panel">
+        <div class="section-head"><div><p class="eyebrow">CONTROL</p><h2>License records</h2></div><button id="refresh" class="secondary" type="button">Refresh</button></div>
+        <div class="filters"><input id="search" type="search" placeholder="Search ID or device hash"><select id="status-filter"><option value="">All statuses</option><option value="active">Active</option><option value="revoked">Revoked</option></select></div>
+        <p id="list-status" class="status" role="status"></p>
+        <div class="table-wrap"><table><thead><tr><th>License ID</th><th>Status</th><th>Issued</th><th>Activated</th><th>Device</th><th>Action</th></tr></thead><tbody id="licenses"></tbody></table></div>
+      </section>
+    </section>
+    <footer>Keep the administrator key private. Never share it with SANA users or include it in the desktop application.</footer>
+  </main>
+</body>
+</html>
