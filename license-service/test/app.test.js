@@ -214,7 +214,7 @@ test("revocation rejects new activation and online token verification", async ()
   assert.equal((await request("/v1/licenses/verify", { method: "POST", token: null, body: { activationToken: activation.data.activationToken, deviceId: DEVICE_A } })).response.status, 403);
 });
 
-test("transfer requires explicit admin approval and reason, then allows binding a new device", async () => {
+test("transfer requires explicit admin approval and reason without reopening a consumed key", async () => {
   const issued = await request("/v1/admin/licenses", { method: "POST", body: { count: 1 } });
   const license = issued.data.licenses[0];
   const oldActivation = await request("/v1/licenses/activate", { method: "POST", token: null, body: { licenseKey: license.licenseKey, deviceId: DEVICE_A } });
@@ -222,7 +222,7 @@ test("transfer requires explicit admin approval and reason, then allows binding 
   const transferred = await request(`/v1/admin/licenses/${license.id}/transfer`, { method: "POST", body: { approved: true, reason: "Approved device replacement" } });
   assert.equal(transferred.data.ok, true);
   assert.equal((await request("/v1/licenses/verify", { method: "POST", token: null, body: { activationToken: oldActivation.data.activationToken, deviceId: DEVICE_A } })).response.status, 403);
-  assert.equal((await request("/v1/licenses/activate", { method: "POST", token: null, body: { licenseKey: license.licenseKey, deviceId: DEVICE_B } })).response.status, 200);
+  assert.equal((await request("/v1/licenses/activate", { method: "POST", token: null, body: { licenseKey: license.licenseKey, deviceId: DEVICE_B } })).response.status, 403);
   const audit = await request("/v1/admin/audit");
   assert.ok(audit.data.events.some(event => event.action === "transfer" && event.details.approved === true));
 });

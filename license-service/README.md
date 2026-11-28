@@ -30,7 +30,7 @@ Never put a real secret in Git, in the desktop bundle, in the API URL field, or 
 - `POST /v1/admin/licenses`: Bearer admin key and `{ "count": 1 }`, with a count of 1–50. Each issued key expires exactly 3 hours after creation and can be successfully consumed once only. Raw keys are returned only once; only SHA-256 key hashes are stored.
 - `GET /v1/admin/licenses?q=&status=`: latest 500 records, with status and device filters/search.
 - `POST /v1/admin/licenses/:id/revoke`: revokes an active license.
-- `POST /v1/admin/licenses/:id/transfer`: requires `{ "approved": true, "reason": "..." }` and clears the current binding.
+- `POST /v1/admin/licenses/:id/transfer`: requires `{ "approved": true, "reason": "..." }` and clears the current device binding. It does not reset the consumed activation key; one-time keys remain non-reusable after transfer. A separate administrator-authorized reissue flow for the same license is not implemented yet.
 - `GET /v1/admin/audit?limit=100`: most recent audited administrative and activation events.
 
 Activation and management APIs are rate-limited. CORS is exact-origin allowlisted. Helmet security headers, strict request size limits, generic server errors, and timing-safe admin-key comparison are enabled. License changes and their audit entries use MongoDB transactions, so the service requires a transaction-capable MongoDB deployment such as an Atlas replica set. Logs do not contain request bodies or API keys. Audit records include action, license id, timestamp, actor class, and an HMAC-protected IP identifier.
