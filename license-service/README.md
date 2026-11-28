@@ -25,9 +25,9 @@ Never put a real secret in Git, in the desktop bundle, in the API URL field, or 
 
 - `GET /health`: MongoDB readiness check.
 - `GET /v1/keys/activation`: Ed25519 public key and algorithm.
-- `POST /v1/licenses/activate`: `{ "licenseKey": "SANA-...", "deviceId": "<64 lowercase hex chars>" }`; returns an EdDSA JWT. An atomic update binds an unassigned key or reactivates it on the same device.
+- `POST /v1/licenses/activate`: `{ "licenseKey": "SANA-...", "deviceId": "<64 lowercase hex chars>" }`; returns an EdDSA JWT. An atomic conditional update consumes the key once, binds it to the first device, and rejects replay or keys past their 3-hour issuance window. The activation JWT lifetime is configured separately.
 - `POST /v1/licenses/verify`: `{ "activationToken": "...", "deviceId": "..." }`; validates signature, expiry, device, and live license status.
-- `POST /v1/admin/licenses`: Bearer admin key and `{ "count": 1 }`, with a count of 1–50. Raw keys are returned only once; only SHA-256 key hashes are stored.
+- `POST /v1/admin/licenses`: Bearer admin key and `{ "count": 1 }`, with a count of 1–50. Each issued key expires exactly 3 hours after creation and can be successfully consumed once only. Raw keys are returned only once; only SHA-256 key hashes are stored.
 - `GET /v1/admin/licenses?q=&status=`: latest 500 records, with status and device filters/search.
 - `POST /v1/admin/licenses/:id/revoke`: revokes an active license.
 - `POST /v1/admin/licenses/:id/transfer`: requires `{ "approved": true, "reason": "..." }` and clears the current binding.

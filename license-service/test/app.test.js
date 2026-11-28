@@ -19,6 +19,7 @@ function matches(doc, query) {
     if (expected && typeof expected === "object" && !(expected instanceof Date) && !(expected instanceof ObjectId)) {
       if (Object.hasOwn(expected, "$exists") && (actual !== undefined) !== expected.$exists) return false;
       if (Object.hasOwn(expected, "$ne") && (actual instanceof ObjectId ? String(actual) : actual) === expected.$ne) return false;
+      if (Object.hasOwn(expected, "$gt") && !(actual > expected.$gt)) return false;
       continue;
     }
     if (expected instanceof ObjectId) {
@@ -76,9 +77,9 @@ let db;
 let server;
 let baseUrl;
 
-async function startApp({ limits } = {}) {
+async function startApp({ limits, clock } = {}) {
   const testDb = new MemoryDb();
-  const app = createApp({ db: testDb, adminApiKey: ADMIN_KEY, ...signing, corsOrigins: ["http://tauri.localhost"], limits });
+  const app = createApp({ db: testDb, adminApiKey: ADMIN_KEY, ...signing, corsOrigins: ["http://tauri.localhost"], limits, ...(clock ? { clock } : {}) });
   const httpServer = createServer(app);
   await new Promise(resolve => httpServer.listen(0, "127.0.0.1", resolve));
   return { db: testDb, server: httpServer, url: `http://127.0.0.1:${httpServer.address().port}` };
@@ -132,13 +133,13 @@ test("issues up to 50 keys and records an audit event for each issued key", asyn
   assert.equal(db.collection("audit_logs").rows.filter(x => x.action === "issue").length, 50);
 });
 
-test("activation binds one device, permits same-device reactivation, and signs verifiable time-limited tokens", async () => {
+test("activation binds one device exactly once and signs verifiable time-limited tokens", async () => {
   const issued = await request("/v1/admin/licenses", { method: "POST", body: { count: 1 } });
   const license = issued.data.licenses[0];
   const body = { licenseKey: license.licenseKey, deviceId: DEVICE_A };
   let activation = await request("/v1/licenses/activate", { method: "POST", token: null, body });
   assert.equal(activation.response.status, 200);
-  assert.equal((await request("/v1/licenses/activate", { method: "POST", token: null, body })).response.status, 200);
+  assert.equal((await request("/v1/licenses/activate", { method: "POST", token: null, body })).response.status, 403);
   assert.equal((await request("/v1/licenses/activate", { method: "POST", token: null, body: { ...body, deviceId: DEVICE_B } })).response.status, 403);
   assert.equal((await request("/v1/licenses/verify", { method: "POST", token: null, body: { activationToken: activation.data.activationToken, deviceId: DEVICE_A } })).response.status, 200);
   assert.equal((await request("/v1/licenses/verify", { method: "POST", token: null, body: { activationToken: activation.data.activationToken, deviceId: DEVICE_B } })).response.status, 403);
@@ -152,6 +153,55 @@ test("activation binds one device, permits same-device reactivation, and signs v
   const publicKey = await request("/v1/keys/activation", { token: null });
   assert.equal(publicKey.data.algorithm, "EdDSA");
   assert.match(publicKey.data.publicKey, /BEGIN PUBLIC KEY/);
+});
+
+test("issued keys expire after three hours and can be consumed only once", async () => {
+  let currentTime = new Date("2026-11-29T00:00:00.000Z");
+  const started = await startApp({ clock: () => new Date(currentTime) });
+  try {
+    const issued = await fetch(started.url + "/v1/admin/licenses", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${ADMIN_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ count: 1 })
+    });
+    const data = await issued.json();
+    assert.equal(issued.status, 201);
+    const license = data.licenses[0];
+    assert.equal(Date.parse(license.expiresAt) - Date.parse(license.createdAt), 3 * 60 * 60 * 1000);
+
+    currentTime = new Date("2026-11-29T02:59:59.000Z");
+    const activate = () => fetch(started.url + "/v1/licenses/activate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ licenseKey: license.licenseKey, deviceId: DEVICE_A })
+    });
+    assert.equal((await activate()).status, 200);
+    assert.equal((await activate()).status, 403);
+  } finally {
+    await new Promise(resolve => started.server.close(resolve));
+  }
+});
+
+test("expired unconsumed keys cannot be activated", async () => {
+  let currentTime = new Date("2026-11-29T00:00:00.000Z");
+  const started = await startApp({ clock: () => new Date(currentTime) });
+  try {
+    const issued = await fetch(started.url + "/v1/admin/licenses", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${ADMIN_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ count: 1 })
+    });
+    const data = await issued.json();
+    currentTime = new Date("2026-11-29T03:00:00.000Z");
+    const response = await fetch(started.url + "/v1/licenses/activate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ licenseKey: data.licenses[0].licenseKey, deviceId: DEVICE_A })
+    });
+    assert.equal(response.status, 403);
+  } finally {
+    await new Promise(resolve => started.server.close(resolve));
+  }
 });
 
 test("revocation rejects new activation and online token verification", async () => {

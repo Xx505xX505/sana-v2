@@ -126,8 +126,8 @@ export function createApp({ db, adminApiKey, privateKey, publicKey, runTransacti
     const now = clock();
     const license = await runTransaction(async session => {
       const updated = await licenses.findOneAndUpdate(
-        { keyHash: sha256(key), status: "active", $or: [{ deviceHash: null }, { deviceHash: { $exists: false } }, { deviceHash }] },
-        { $set: { deviceHash, activatedAt: now, lastVerifiedAt: now } },
+        { keyHash: sha256(key), status: "active", consumedAt: null, expiresAt: { $gt: now }, deviceHash: null },
+        { $set: { consumedAt: now, deviceHash, activatedAt: now, lastVerifiedAt: now } },
         { returnDocument: "after", ...(session ? { session } : {}) }
       );
       if (updated) await auditAction("activate", String(updated._id), req, { deviceHash }, "license-client", session);
@@ -161,10 +161,11 @@ export function createApp({ db, adminApiKey, privateKey, publicKey, runTransacti
       const issued = [];
       for (let i = 0; i < count; i++) {
         const key = makeKey();
-        const doc = { keyHash: sha256(key), status: "active", createdAt: clock(), deviceHash: null, activatedAt: null };
+        const createdAt = clock();
+        const doc = { keyHash: sha256(key), status: "active", createdAt, expiresAt: new Date(createdAt.getTime() + 3 * 60 * 60 * 1000), consumedAt: null, deviceHash: null, activatedAt: null };
         const result = await licenses.insertOne(doc, session ? { session } : undefined);
         const id = String(result.insertedId);
-        issued.push({ id, licenseKey: key, status: doc.status, createdAt: doc.createdAt });
+        issued.push({ id, licenseKey: key, status: doc.status, createdAt: doc.createdAt, expiresAt: doc.expiresAt });
         await auditAction("issue", id, req, {}, "admin", session);
       }
       return issued;
